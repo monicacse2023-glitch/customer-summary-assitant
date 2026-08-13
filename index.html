@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pulse — Customer Summary Assistant</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+:root{
+  --ink:#0B0F14;
+  --surface:#121821;
+  --surface-2:#171F2A;
+  --surface-3:#1D2733;
+  --border:#232C39;
+  --border-strong:#2E3A49;
+  --text-primary:#E8EDF3;
+  --text-secondary:#8B96A5;
+  --text-muted:#5A6472;
+  --teal:#33D6C0;
+  --teal-dark:#1FA894;
+  --red:#FF6B5E;
+  --amber:#FFB454;
+  --green:#4ADE94;
+  --purple:#A78BFA;
+  --font-display:'Space Grotesk',sans-serif;
+  --font-body:'Inter',sans-serif;
+  --font-mono:'JetBrains Mono',monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{
+  background:var(--ink);
+  color:var(--text-primary);
+  font-family:var(--font-body);
+  font-size:14px;
+  line-height:1.5;
+  min-height:100vh;
+}
+::-webkit-scrollbar{width:8px;height:8px;}
+::-webkit-scrollbar-thumb{background:var(--border-strong);border-radius:4px;}
+::-webkit-scrollbar-track{background:transparent;}
+
+/* ---------- App shell ---------- */
+#app{display:flex;height:100vh;overflow:hidden;}
+.col{display:flex;flex-direction:column;min-height:0;}
+
+/* ---------- Sidebar ---------- */
+#sidebar{
+  width:280px;flex-shrink:0;background:var(--surface);
+  border-right:1px solid var(--border);
+}
+.brand{
+  display:flex;align-items:center;gap:10px;
+  padding:20px 18px 16px;border-bottom:1px solid var(--border);
+}
+.brand-mark{
+  width:30px;height:30px;border-radius:8px;
+  background:linear-gradient(160deg,var(--teal),var(--teal-dark));
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--font-display);font-weight:700;color:#062821;font-size:15px;
+}
+.brand-name{font-family:var(--font-display);font-weight:600;font-size:16px;letter-spacing:.2px;}
+.brand-sub{font-size:11px;color:var(--text-muted);font-family:var(--font-mono);}
+
+.search-wrap{padding:14px 16px;border-bottom:1px solid var(--border);}
+.search-input{
+  width:100%;background:var(--surface-2);border:1px solid var(--border);
+  border-radius:8px;padding:9px 12px;color:var(--text-primary);font-size:13px;
+  font-family:var(--font-body);outline:none;transition:border-color .15s;
+}
+.search-input:focus{border-color:var(--teal-dark);}
+.search-input::placeholder{color:var(--text-muted);}
+
+#customer-list{flex:1;overflow-y:auto;padding:8px;}
+.cust-item{
+  display:flex;align-items:center;gap:10px;padding:10px 10px;border-radius:10px;
+  cursor:pointer;transition:background .12s;border:1px solid transparent;
+}
+.cust-item:hover{background:var(--surface-2);}
+.cust-item.active{background:var(--surface-3);border-color:var(--border-strong);}
+.cust-avatar{
+  width:34px;height:34px;border-radius:9px;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--font-display);font-weight:600;font-size:12px;
+  background:var(--surface-3);color:var(--teal);
+}
+.cust-item.active .cust-avatar{background:var(--teal);color:#062821;}
+.cust-meta{min-width:0;flex:1;}
+.cust-name{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.cust-id{font-size:11px;color:var(--text-muted);font-family:var(--font-mono);}
+.dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;}
+.dot.low{background:var(--green);}
+.dot.medium{background:var(--amber);}
+.dot.high{background:var(--red);}
+
+/* ---------- Main ---------- */
+#main{flex:1;min-width:0;overflow-y:auto;padding:24px 28px 60px;}
+.topbar{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:20px;flex-wrap:wrap;}
+.page-title{font-family:var(--font-display);font-size:20px;font-weight:600;}
+.page-sub{font-size:12px;color:var(--text-muted);margin-top:2px;}
+.chip{
+  display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:20px;
+  font-size:11px;font-weight:500;border:1px solid var(--border-strong);color:var(--text-secondary);
+  background:var(--surface-2);
+}
+
+.grid{display:grid;gap:16px;}
+.grid-cols-3{grid-template-columns:repeat(3,1fr);}
+.grid-cols-4{grid-template-columns:repeat(4,1fr);}
+.grid-cols-2{grid-template-columns:repeat(2,1fr);}
+@media(max-width:1000px){.grid-cols-3,.grid-cols-4{grid-template-columns:repeat(2,1fr);}}
+@media(max-width:640px){.grid-cols-3,.grid-cols-4,.grid-cols-2{grid-template-columns:1fr;}}
+
+.card{
+  background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:18px;
+}
+.card-title{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--text-muted);font-weight:600;margin-bottom:12px;}
+
+/* Profile card */
+#profile-card{margin-bottom:16px;}
+.profile-head{display:flex;gap:16px;align-items:center;flex-wrap:wrap;}
+.profile-avatar{
+  width:56px;height:56px;border-radius:14px;flex-shrink:0;
+  background:linear-gradient(160deg,var(--surface-3),var(--surface-2));
+  display:flex;align-items:center;justify-content:center;border:1px solid var(--border-strong);
+  font-family:var(--font-display);font-weight:600;font-size:18px;color:var(--teal);
+}
+.profile-name{font-family:var(--font-display);font-size:19px;font-weight:600;}
+.profile-line{font-size:12px;color:var(--text-secondary);margin-top:3px;}
+.status-pill{
+  display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:20px;
+  font-size:11px;font-weight:600;margin-left:8px;vertical-align:middle;
+}
+.status-pill.active{background:rgba(74,222,148,.12);color:var(--green);}
+.status-pill.at-risk{background:rgba(255,107,94,.12);color:var(--red);}
+.status-pill.dormant{background:rgba(139,150,165,.15);color:var(--text-secondary);}
+.profile-facts{
+  display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:16px;
+  padding-top:16px;border-top:1px solid var(--border);
+}
+@media(max-width:700px){.profile-facts{grid-template-columns:repeat(2,1fr);}}
+.fact-label{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--text-muted);margin-bottom:3px;}
+.fact-value{font-size:13px;font-weight:500;font-family:var(--font-mono);}
+
+/* Gauge */
+.gauge-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;}
+.gauge-value{font-family:var(--font-display);font-size:30px;font-weight:700;margin-top:-46px;}
+.gauge-label{font-size:11px;color:var(--text-muted);margin-top:2px;}
+
+/* Metric mini cards */
+.metric-card{background:var(--surface-2);border-radius:12px;padding:14px;}
+.metric-label{font-size:11px;color:var(--text-muted);margin-bottom:6px;}
+.metric-value{font-family:var(--font-display);font-size:20px;font-weight:600;}
+.metric-value.red{color:var(--red);}
+.metric-value.amber{color:var(--amber);}
+.metric-value.green{color:var(--green);}
+.metric-value.teal{color:var(--teal);}
+.metric-sub{font-size:11px;color:var(--text-secondary);margin-top:4px;}
+
+/* Timeline */
+.timeline{position:relative;padding-left:20px;}
+.timeline::before{content:'';position:absolute;left:5px;top:4px;bottom:4px;width:1px;background:var(--border-strong);}
+.timeline-item{position:relative;padding-bottom:16px;}
+.timeline-item:last-child{padding-bottom:0;}
+.timeline-dot{position:absolute;left:-20px;top:3px;width:11px;height:11px;border-radius:50%;background:var(--teal);border:2px solid var(--surface);box-shadow:0 0 0 1px var(--border-strong);}
+.timeline-date{font-size:10px;color:var(--text-muted);font-family:var(--font-mono);}
+.timeline-text{font-size:13px;margin-top:2px;}
+
+/* Complaints */
+.complaint-row{
+  display:flex;justify-content:space-between;align-items:flex-start;gap:10px;
+  padding:11px 0;border-bottom:1px solid var(--border);
+}
+.complaint-row:last-child{border-bottom:none;}
+.complaint-issue{font-size:13px;font-weight:500;}
+.complaint-meta{font-size:11px;color:var(--text-muted);margin-top:2px;}
+.badge{padding:3px 9px;border-radius:6px;font-size:10.5px;font-weight:600;white-space:nowrap;}
+.badge.open{background:rgba(255,180,84,.14);color:var(--amber);}
+.badge.resolved{background:rgba(74,222,148,.14);color:var(--green);}
+.badge.escalated{background:rgba(255,107,94,.14);color:var(--red);}
+
+/* Insights */
+.insight-row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px;}
+.insight-row:last-child{border-bottom:none;}
+.insight-key{color:var(--text-secondary);}
+.tag{display:inline-block;background:var(--surface-3);border:1px solid var(--border-strong);color:var(--teal);font-size:11px;padding:3px 9px;border-radius:6px;margin:2px 4px 0 0;}
+
+/* Summary */
+#summary-text{font-size:13.5px;line-height:1.7;color:var(--text-primary);white-space:pre-wrap;}
+.gen-btn{
+  background:var(--teal);color:#062821;border:none;border-radius:8px;padding:8px 14px;
+  font-family:var(--font-body);font-weight:600;font-size:12px;cursor:pointer;
+  display:inline-flex;align-items:center;gap:6px;transition:transform .1s;
+}
+.gen-btn:hover{transform:translateY(-1px);}
+.gen-btn:disabled{opacity:.5;cursor:default;transform:none;}
+.gen-btn.ghost{background:transparent;border:1px solid var(--border-strong);color:var(--text-secondary);}
+
+/* ---------- Chat panel ---------- */
+#chat-panel{width:340px;flex-shrink:0;background:var(--surface);border-left:1px solid var(--border);}
+.chat-header{padding:16px 16px 12px;border-bottom:1px solid var(--border);}
+.chat-header-title{font-family:var(--font-display);font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px;}
+.pulse-dot{width:7px;height:7px;border-radius:50%;background:var(--teal);box-shadow:0 0 0 3px rgba(51,214,192,.18);}
+.chat-header-sub{font-size:11px;color:var(--text-muted);margin-top:3px;}
+
+#api-settings{padding:12px 16px;border-bottom:1px solid var(--border);background:var(--surface-2);}
+#api-settings label{font-size:10.5px;color:var(--text-muted);display:block;margin-bottom:4px;}
+#api-key-input, #model-select{
+  width:100%;background:var(--surface-3);border:1px solid var(--border-strong);border-radius:7px;
+  padding:7px 9px;color:var(--text-primary);font-size:12px;font-family:var(--font-mono);outline:none;margin-bottom:8px;
+}
+#api-status{font-size:11px;display:flex;align-items:center;gap:6px;}
+#api-status .dot{width:6px;height:6px;border-radius:50%;background:var(--text-muted);}
+#api-status.connected .dot{background:var(--green);}
+
+#chat-messages{flex:1;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:12px;}
+.msg{max-width:92%;padding:9px 12px;border-radius:12px;font-size:13px;line-height:1.55;}
+.msg.user{align-self:flex-end;background:var(--teal);color:#062821;border-bottom-right-radius:3px;}
+.msg.assistant{align-self:flex-start;background:var(--surface-2);border:1px solid var(--border);border-bottom-left-radius:3px;white-space:pre-wrap;}
+.msg.system-note{align-self:center;font-size:11px;color:var(--text-muted);background:none;}
+.typing{align-self:flex-start;display:flex;gap:4px;padding:10px 12px;}
+.typing span{width:6px;height:6px;border-radius:50%;background:var(--text-muted);animation:blink 1.2s infinite ease-in-out;}
+.typing span:nth-child(2){animation-delay:.2s;}
+.typing span:nth-child(3){animation-delay:.4s;}
+@keyframes blink{0%,80%,100%{opacity:.25;}40%{opacity:1;}}
+
+.quick-chips{display:flex;flex-wrap:wrap;gap:6px;padding:0 16px 12px;}
+.quick-chip{
+  font-size:11px;padding:5px 9px;border-radius:16px;border:1px solid var(--border-strong);
+  color:var(--text-secondary);cursor:pointer;background:var(--surface-2);transition:.12s;
+}
+.quick-chip:hover{border-color:var(--teal-dark);color:var(--teal);}
+
+#chat-input-wrap{display:flex;gap:8px;padding:12px 16px 16px;border-top:1px solid var(--border);}
+#chat-input{
+  flex:1;background:var(--surface-2);border:1px solid var(--border-strong);border-radius:9px;
+  padding:9px 11px;color:var(--text-primary);font-size:13px;font-family:var(--font-body);
+  resize:none;outline:none;max-height:90px;
+}
+#chat-input:focus{border-color:var(--teal-dark);}
+#send-btn{
+  background:var(--teal);border:none;border-radius:9px;width:38px;flex-shrink:0;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;color:#062821;font-weight:700;
+}
+#send-btn:disabled{opacity:.4;cursor:default;}
+
+/* Toasts */
+#toast-stack{position:fixed;bottom:18px;right:18px;display:flex;flex-direction:column;gap:8px;z-index:999;}
+.toast{
+  background:var(--surface-3);border:1px solid var(--border-strong);border-radius:10px;
+  padding:10px 14px;font-size:12.5px;color:var(--text-primary);box-shadow:0 8px 24px rgba(0,0,0,.35);
+  min-width:220px;animation:toast-in .18s ease-out;
+}
+.toast.error{border-color:rgba(255,107,94,.4);}
+@keyframes toast-in{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:translateY(0);}}
+
+/* chart wrappers */
+.chart-wrap{position:relative;height:170px;}
+
+/* responsive stacking */
+@media(max-width:980px){
+  #app{flex-direction:column;height:auto;overflow:visible;}
+  #sidebar,#chat-panel{width:100%;border:none;border-bottom:1px solid var(--border);}
+  #customer-list{max-height:220px;}
+  #chat-messages{max-height:340px;}
+  body{overflow-y:auto;}
+}
+
+.mono{font-family:var(--font-mono);}
+.empty-hint{color:var(--text-muted);font-size:12px;padding:6px 0;}
+</style>
+</head>
+<body>
+
+<div id="app">
+
+  <!-- SIDEBAR -->
+  <div id="sidebar" class="col">
+    <div class="brand">
+      <div class="brand-mark">P</div>
+      <div>
+        <div class="brand-name">Pulse</div>
+        <div class="brand-sub">customer intelligence</div>
+      </div>
+    </div>
+    <div class="search-wrap">
+      <input id="search-input" class="search-input" type="text" placeholder="Search name, ID, or email">
+    </div>
+    <div id="customer-list"></div>
+  </div>
+
+  <!-- MAIN -->
+  <div id="main"></div>
+
+  <!-- CHAT -->
+  <div id="chat-panel" class="col">
+    <div class="chat-header">
+      <div class="chat-header-title"><span class="pulse-dot"></span>AI assistant</div>
+      <div class="chat-header-sub">Ask about the selected customer</div>
+    </div>
+    <div id="api-settings">
+      <label for="api-key-input">Gemini API key (kept in memory only, never saved)</label>
+      <input id="api-key-input" type="password" placeholder="AIza...">
+      <label for="model-select">Model</label>
+      <select id="model-select">
+        <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+        <option value="gemini-3.5-flash">gemini-3.5-flash</option>
+        <option value="gemini-3.6-flash">gemini-3.6-flash</option>
+      </select>
+      <div id="api-status"><span class="dot"></span><span id="api-status-text">Not connected</span></div>
+      <div style="font-size:10.5px;color:var(--text-muted);margin-top:8px;line-height:1.5;">
+        If replies fail, open the downloaded HTML file directly in your own browser rather than a hosted preview — some previews block outbound calls to external APIs.
+      </div>
+    </div>
+    <div id="chat-messages"></div>
+    <div id="quick-chips" class="quick-chips"></div>
+    <div id="chat-input-wrap">
+      <textarea id="chat-input" rows="1" placeholder="Ask a follow-up question..."></textarea>
+      <button id="send-btn">&#8593;</button>
+    </div>
+  </div>
+
+</div>
+
+<div id="toast-stack"></div>
+
+<script>
+/* ============================================================
+   MOCK DATA
+   ============================================================ */
+const CUSTOMERS = [
+  {
+    id:"CUST-1042", name:"Elena Marchetti", email:"elena.marchetti@northfieldco.com", phone:"+1 (312) 555-0148",
+    accountType:"Enterprise", since:"Mar 2021", status:"active",
+    activity:{ loginFrequency:"Daily", engagement:"High", mostActivePeriod:"Weekday mornings, 9-11am",
+      usage:[{m:"Mar",v:62},{m:"Apr",v:68},{m:"May",v:71},{m:"Jun",v:75},{m:"Jul",v:80},{m:"Aug",v:83}],
+      recent:[
+        {date:"Aug 6, 2026", text:"Renewed Enterprise plan for 12 months"},
+        {date:"Aug 2, 2026", text:"Attended quarterly business review call"},
+        {date:"Jul 22, 2026", text:"Added 4 new seats to workspace"},
+        {date:"Jul 10, 2026", text:"Logged in from mobile app (new device)"}
+      ]},
+    purchases:[
+      {date:"Jan 2026",product:"Enterprise Plan",amount:4200},{date:"Mar 2026",product:"Add-on: Analytics",amount:600},
+      {date:"May 2026",product:"Seat expansion",amount:900},{date:"Jul 2026",product:"Add-on: Priority Support",amount:450}
+    ],
+    complaints:[
+      {id:"TCK-991",date:"Feb 14, 2026",issue:"Slow report export on large datasets",status:"resolved",category:"Performance"}
+    ],
+    metrics:{ satisfaction:92, loyalty:"High", spend:6150, riskLevel:"low", healthScore:88, retention:94,
+      upsell:["Advanced Analytics Suite","Dedicated Success Manager"],
+      observations:["Consistently expands seat count each quarter","Zero escalations in the last 6 months","High engagement with new feature releases"] }
+  },
+  {
+    id:"CUST-2087", name:"Marcus Webb", email:"marcus.webb@driftlogistics.io", phone:"+1 (206) 555-0193",
+    accountType:"Growth", since:"Aug 2023", status:"at-risk",
+    activity:{ loginFrequency:"2-3x / week (declining)", engagement:"Low", mostActivePeriod:"Previously weekday afternoons, now sporadic",
+      usage:[{m:"Mar",v:58},{m:"Apr",v:49},{m:"May",v:41},{m:"Jun",v:33},{m:"Jul",v:24},{m:"Aug",v:18}],
+      recent:[
+        {date:"Aug 5, 2026", text:"Opened support ticket regarding billing discrepancy"},
+        {date:"Jul 29, 2026", text:"Did not attend scheduled onboarding refresher"},
+        {date:"Jul 15, 2026", text:"Downgraded from 12 to 8 seats"},
+        {date:"Jun 30, 2026", text:"Missed monthly usage report email open"}
+      ]},
+    purchases:[
+      {date:"Jan 2026",product:"Growth Plan",amount:1400},{date:"Mar 2026",product:"Growth Plan renewal",amount:1400},
+      {date:"May 2026",product:"Seat reduction credit",amount:-200},{date:"Jul 2026",product:"Growth Plan renewal",amount:1050}
+    ],
+    complaints:[
+      {id:"TCK-1042",date:"Aug 5, 2026",issue:"Billing discrepancy on last invoice",status:"open",category:"Billing"},
+      {id:"TCK-1011",date:"Jun 18, 2026",issue:"Integration with CRM breaking intermittently",status:"escalated",category:"Technical"},
+      {id:"TCK-982",date:"Apr 2, 2026",issue:"Confusing permission settings for new admins",status:"resolved",category:"Usability"}
+    ],
+    metrics:{ satisfaction:41, loyalty:"Medium", spend:3650, riskLevel:"high", healthScore:34, retention:38,
+      upsell:[],
+      observations:["Usage has dropped 69% over the last 6 months","Two support tickets in 8 weeks, one still escalated","Seat count reduced twice this year","No response to last two outreach emails"] }
+  },
+  {
+    id:"CUST-3311", name:"Priya Nataraj", email:"priya.nataraj@brightlanestudio.com", phone:"+91 98450 11223",
+    accountType:"Starter", since:"May 2026", status:"active",
+    activity:{ loginFrequency:"4-5x / week", engagement:"Medium", mostActivePeriod:"Evenings, 6-9pm IST",
+      usage:[{m:"Mar",v:0},{m:"Apr",v:0},{m:"May",v:22},{m:"Jun",v:38},{m:"Jul",v:47},{m:"Aug",v:53}],
+      recent:[
+        {date:"Aug 7, 2026", text:"Completed onboarding checklist"},
+        {date:"Aug 1, 2026", text:"Invited 2 teammates to workspace"},
+        {date:"Jul 20, 2026", text:"Explored template gallery for first time"},
+        {date:"May 12, 2026", text:"Signed up via product-led trial"}
+      ]},
+    purchases:[
+      {date:"May 2026",product:"Starter Plan",amount:29},{date:"Jun 2026",product:"Starter Plan",amount:29},
+      {date:"Jul 2026",product:"Starter Plan",amount:29},{date:"Aug 2026",product:"Starter Plan",amount:29}
+    ],
+    complaints:[],
+    metrics:{ satisfaction:78, loyalty:"Medium", spend:116, riskLevel:"low", healthScore:69, retention:71,
+      upsell:["Growth Plan upgrade","Team collaboration add-on"],
+      observations:["Steady week-over-week usage growth since signup","Recently invited teammates, a strong expansion signal","No support tickets filed to date"] }
+  },
+  {
+    id:"CUST-4456", name:"Grant Okafor", email:"grant.okafor@vantapoint.com", phone:"+1 (646) 555-0107",
+    accountType:"Enterprise", since:"Nov 2019", status:"at-risk",
+    activity:{ loginFrequency:"Weekly", engagement:"Medium", mostActivePeriod:"Monday mornings only",
+      usage:[{m:"Mar",v:70},{m:"Apr",v:66},{m:"May",v:60},{m:"Jun",v:55},{m:"Jul",v:52},{m:"Aug",v:50}],
+      recent:[
+        {date:"Aug 4, 2026", text:"Requested pricing for competitor comparison"},
+        {date:"Jul 25, 2026", text:"Escalated ticket to account manager"},
+        {date:"Jul 3, 2026", text:"Contract renewal call rescheduled twice"},
+        {date:"Jun 11, 2026", text:"Filed complaint about response time"}
+      ]},
+    purchases:[
+      {date:"Jan 2026",product:"Enterprise Plan",amount:8000},{date:"Apr 2026",product:"Add-on: Custom Reporting",amount:1200},
+      {date:"Jul 2026",product:"Enterprise Plan renewal (partial)",amount:8000}
+    ],
+    complaints:[
+      {id:"TCK-1077",date:"Jul 25, 2026",issue:"Slow response times from support team",status:"escalated",category:"Support"},
+      {id:"TCK-1055",date:"Jun 11, 2026",issue:"SLA breach on critical incident",status:"escalated",category:"Support"},
+      {id:"TCK-1002",date:"Mar 3, 2026",issue:"Data export formatting errors",status:"resolved",category:"Technical"}
+    ],
+    metrics:{ satisfaction:48, loyalty:"Medium", spend:17200, riskLevel:"high", healthScore:42, retention:45,
+      upsell:[],
+      observations:["High-value account showing renewal hesitation","Two escalated SLA-related complaints in one quarter","Requested competitor pricing comparison, a strong churn signal","Renewal call rescheduled twice by customer"] }
+  },
+  {
+    id:"CUST-5502", name:"Sofia Lindqvist", email:"sofia.lindqvist@nordwave.se", phone:"+46 70 555 0142",
+    accountType:"Growth", since:"Jan 2024", status:"active",
+    activity:{ loginFrequency:"Daily", engagement:"High", mostActivePeriod:"Weekday mornings, CET",
+      usage:[{m:"Mar",v:55},{m:"Apr",v:60},{m:"May",v:64},{m:"Jun",v:69},{m:"Jul",v:74},{m:"Aug",v:79}],
+      recent:[
+        {date:"Aug 6, 2026", text:"Enabled new automation workflow feature"},
+        {date:"Jul 30, 2026", text:"Referred a new customer via partner program"},
+        {date:"Jul 14, 2026", text:"Completed advanced feature webinar"},
+        {date:"Jun 28, 2026", text:"Upgraded seat tier"}
+      ]},
+    purchases:[
+      {date:"Feb 2026",product:"Growth Plan",amount:1900},{date:"Apr 2026",product:"Add-on: Automation",amount:500},
+      {date:"Jun 2026",product:"Seat tier upgrade",amount:700},{date:"Aug 2026",product:"Growth Plan renewal",amount:1900}
+    ],
+    complaints:[
+      {id:"TCK-1099",date:"May 9, 2026",issue:"Minor UI bug in dashboard filters",status:"resolved",category:"Technical"}
+    ],
+    metrics:{ satisfaction:89, loyalty:"High", spend:5000, riskLevel:"low", healthScore:85, retention:90,
+      upsell:["Enterprise upgrade","Automation Pro add-on"],
+      observations:["Referred a new customer this quarter","Adopting new features quickly after release","Only one minor, already-resolved complaint on record"] }
+  }
+];
+
+/* ============================================================
+   STATE
+   ============================================================ */
+const state = {
+  selectedId: CUSTOMERS[0].id,
+  searchQuery: "",
+  chatByCustomer: {},   // { custId: [{role, text}] }
+  apiKey: "",
+  model: "gemini-2.5-flash",
+  charts: {}
+};
+CUSTOMERS.forEach(c => state.chatByCustomer[c.id] = []);
+
+function getSelected(){ return CUSTOMERS.find(c => c.id === state.selectedId); }
+
+/* ============================================================
+   TOASTS
+   ============================================================ */
+function toast(msg, isError){
+  const stack = document.getElementById('toast-stack');
+  const el = document.createElement('div');
+  el.className = 'toast' + (isError ? ' error' : '');
+  el.textContent = msg;
+  stack.appendChild(el);
+  setTimeout(() => el.remove(), 4200);
+}
+
+/* ============================================================
+   RENDER: SIDEBAR
+   ============================================================ */
+function renderSidebar(){
+  const list = document.getElementById('customer-list');
+  const q = state.searchQuery.trim().toLowerCase();
+  const filtered = CUSTOMERS.filter(c =>
+    !q || c.name.toLowerCase().includes(q) || c.id.toLowerCase().includes(q) || c.email.toLowerCase().includes(q)
+  );
+  if(filtered.length === 0){
+    list.innerHTML = '<div class="empty-hint">No customers match your search.</div>';
+    return;
+  }
+  list.innerHTML = filtered.map(c => {
+    const initials = c.name.split(' ').map(p=>p[0]).slice(0,2).join('');
+    const riskClass = c.metrics.riskLevel;
+    return `<div class="cust-item ${c.id===state.selectedId?'active':''}" data-id="${c.id}">
+      <div class="cust-avatar">${initials}</div>
+      <div class="cust-meta">
+        <div class="cust-name">${c.name}</div>
+        <div class="cust-id">${c.id}</div>
+      </div>
+      <div class="dot ${riskClass}" title="${riskClass} risk"></div>
+    </div>`;
+  }).join('');
+  list.querySelectorAll('.cust-item').forEach(el => {
+    el.addEventListener('click', () => {
+      state.selectedId = el.dataset.id;
+      renderSidebar();
+      renderMain();
+      renderChat();
+    });
+  });
+}
+
+/* ============================================================
+   RENDER: MAIN DASHBOARD
+   ============================================================ */
+function healthColor(score){
+  if(score >= 70) return getComputedStyle(document.documentElement).getPropertyValue('--green').trim();
+  if(score >= 45) return getComputedStyle(document.documentElement).getPropertyValue('--amber').trim();
+  return getComputedStyle(document.documentElement).getPropertyValue('--red').trim();
+}
+function riskLabel(level){ return level.charAt(0).toUpperCase()+level.slice(1); }
+function statusLabel(s){ return s==='active' ? 'Active' : s==='at-risk' ? 'At risk' : 'Dormant'; }
+
+function renderMain(){
+  const c = getSelected();
+  const main = document.getElementById('main');
+  const initials = c.name.split(' ').map(p=>p[0]).slice(0,2).join('');
+
+  main.innerHTML = `
+    <div class="topbar">
+      <div>
+        <div class="page-title">Customer overview</div>
+        <div class="page-sub">Generated view based on activity, support, and account data</div>
+      </div>
+      <div class="chip">Last updated Aug 8, 2026</div>
+    </div>
+
+    <div id="profile-card" class="card">
+      <div class="profile-head">
+        <div class="profile-avatar">${initials}</div>
+        <div style="flex:1;min-width:200px;">
+          <div class="profile-name">${c.name} <span class="status-pill ${c.status}">${statusLabel(c.status)}</span></div>
+          <div class="profile-line">${c.email} &nbsp;&middot;&nbsp; ${c.phone}</div>
+        </div>
+      </div>
+      <div class="profile-facts">
+        <div><div class="fact-label">Customer ID</div><div class="fact-value">${c.id}</div></div>
+        <div><div class="fact-label">Account type</div><div class="fact-value">${c.accountType}</div></div>
+        <div><div class="fact-label">Customer since</div><div class="fact-value">${c.since}</div></div>
+        <div><div class="fact-label">Lifetime spend</div><div class="fact-value">$${c.metrics.spend.toLocaleString()}</div></div>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-4" style="margin-bottom:16px;">
+      <div class="card gauge-wrap">
+        <div class="card-title" style="align-self:flex-start;">Health score</div>
+        <svg width="140" height="90" viewBox="0 0 140 90">
+          <path d="M 15 80 A 55 55 0 0 1 125 80" fill="none" stroke="var(--surface-3)" stroke-width="10" stroke-linecap="round"/>
+          <path id="gauge-arc" d="M 15 80 A 55 55 0 0 1 125 80" fill="none" stroke="${healthColor(c.metrics.healthScore)}" stroke-width="10" stroke-linecap="round"/>
+        </svg>
+        <div class="gauge-value">${c.metrics.healthScore}</div>
+        <div class="gauge-label">out of 100</div>
+      </div>
+      <div class="card">
+        <div class="card-title">Risk level</div>
+        <div class="metric-value ${c.metrics.riskLevel==='high'?'red':c.metrics.riskLevel==='medium'?'amber':'green'}">${riskLabel(c.metrics.riskLevel)}</div>
+        <div class="metric-sub">Satisfaction: ${c.metrics.satisfaction}/100</div>
+        <div class="metric-sub">Loyalty: ${c.metrics.loyalty}</div>
+      </div>
+      <div class="card">
+        <div class="card-title">Retention probability</div>
+        <div class="metric-value teal">${c.metrics.retention}%</div>
+        <div class="metric-sub">Engagement: ${c.activity.engagement}</div>
+        <div class="metric-sub">Login: ${c.activity.loginFrequency}</div>
+      </div>
+      <div class="card">
+        <div class="card-title">Upsell opportunities</div>
+        ${c.metrics.upsell.length ? c.metrics.upsell.map(u=>`<span class="tag">${u}</span>`).join('') : '<div class="empty-hint">None identified right now</div>'}
+      </div>
+    </div>
+
+    <div class="grid grid-cols-2" style="margin-bottom:16px;">
+      <div class="card">
+        <div class="card-title">Usage trend (6 months)</div>
+        <div class="chart-wrap"><canvas id="usage-chart" role="img" aria-label="Line chart of usage activity over the last 6 months">Usage trend by month.</canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Purchase history</div>
+        <div class="chart-wrap"><canvas id="purchase-chart" role="img" aria-label="Bar chart of purchase amounts over time">Purchase amounts by date.</canvas></div>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-2" style="margin-bottom:16px;">
+      <div class="card">
+        <div class="card-title">Activity timeline</div>
+        <div class="timeline">
+          ${c.activity.recent.map(r => `<div class="timeline-item"><div class="timeline-dot"></div><div class="timeline-date">${r.date}</div><div class="timeline-text">${r.text}</div></div>`).join('')}
+        </div>
+        <div style="margin-top:10px;font-size:11px;color:var(--text-muted);">Most active: ${c.activity.mostActivePeriod}</div>
+      </div>
+      <div class="card">
+        <div class="card-title">Complaints &amp; support tickets</div>
+        ${c.complaints.length ? c.complaints.map(cp => `
+          <div class="complaint-row">
+            <div>
+              <div class="complaint-issue">${cp.issue}</div>
+              <div class="complaint-meta">${cp.id} &middot; ${cp.date} &middot; ${cp.category}</div>
+            </div>
+            <span class="badge ${cp.status}">${cp.status.charAt(0).toUpperCase()+cp.status.slice(1)}</span>
+          </div>`).join('') : '<div class="empty-hint">No complaints on record.</div>'}
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:16px;">
+      <div class="card-title">Key insights</div>
+      <div class="insight-row"><span class="insight-key">Customer satisfaction</span><span>${c.metrics.satisfaction}/100</span></div>
+      <div class="insight-row"><span class="insight-key">Loyalty analysis</span><span>${c.metrics.loyalty}</span></div>
+      <div class="insight-row"><span class="insight-key">Spending behavior</span><span>$${c.metrics.spend.toLocaleString()} lifetime</span></div>
+      <div class="insight-row"><span class="insight-key">Risk level</span><span>${riskLabel(c.metrics.riskLevel)}</span></div>
+      <div class="insight-row"><span class="insight-key">Retention probability</span><span>${c.metrics.retention}%</span></div>
+      <div style="margin-top:12px;">
+        ${c.metrics.observations.map(o => `<div class="timeline-text" style="margin-bottom:6px;">&middot; ${o}</div>`).join('')}
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <div class="card-title" style="margin-bottom:0;">AI-generated summary</div>
+        <button class="gen-btn" id="gen-summary-btn">Generate summary</button>
+      </div>
+      <div id="summary-text">Click "Generate summary" to have the AI assistant analyze this customer's full profile and produce a natural-language summary of behavior, risk, and recommendations. Requires a Gemini API key in the panel on the right.</div>
+    </div>
+  `;
+
+  drawCharts(c);
+  document.getElementById('gen-summary-btn').addEventListener('click', generateSummary);
+}
+
+function drawCharts(c){
+  const isDark = true;
+  const gridColor = '#2c2c2a';
+  const tickColor = '#8B96A5';
+
+  if(state.charts.usage) state.charts.usage.destroy();
+  if(state.charts.purchase) state.charts.purchase.destroy();
+
+  const usageCtx = document.getElementById('usage-chart');
+  state.charts.usage = new Chart(usageCtx, {
+    type:'line',
+    data:{ labels:c.activity.usage.map(u=>u.m), datasets:[{
+      label:'Usage', data:c.activity.usage.map(u=>u.v),
+      borderColor:'#33D6C0', backgroundColor:'rgba(51,214,192,0.1)', fill:true, tension:.35,
+      pointRadius:3, pointBackgroundColor:'#33D6C0', borderWidth:2
+    }]},
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{
+        y:{grid:{color:gridColor},ticks:{color:tickColor,font:{size:10}}},
+        x:{grid:{display:false},ticks:{color:tickColor,font:{size:10}}}
+      }
+    }
+  });
+
+  const purchaseCtx = document.getElementById('purchase-chart');
+  state.charts.purchase = new Chart(purchaseCtx, {
+    type:'bar',
+    data:{ labels:c.purchases.map(p=>p.date), datasets:[{
+      label:'Amount', data:c.purchases.map(p=>p.amount),
+      backgroundColor:'#33D6C0', borderRadius:4, maxBarThickness:28
+    }]},
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{
+        y:{grid:{color:gridColor},ticks:{color:tickColor,font:{size:10},callback:v=>'$'+v}},
+        x:{grid:{display:false},ticks:{color:tickColor,font:{size:9},maxRotation:45,autoSkip:false}}
+      }
+    }
+  });
+}
+
+/* ============================================================
+   AI INTEGRATION (Gemini)
+   ============================================================ */
+function buildCustomerContext(c){
+  return JSON.stringify({
+    name:c.name, id:c.id, accountType:c.accountType, since:c.since, status:c.status,
+    activity:c.activity, purchases:c.purchases, complaints:c.complaints, metrics:c.metrics
+  }, null, 0);
+}
+
+async function callGemini(systemInstruction, contents){
+  if(!state.apiKey){
+    throw new Error('NO_KEY');
+  }
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${state.model}:generateContent?key=${state.apiKey}`;
+  const body = {
+    system_instruction: { parts:[{text:systemInstruction}] },
+    contents: contents,
+    generationConfig: { temperature:0.4, maxOutputTokens:700 }
+  };
+  const res = await fetch(url, {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify(body)
+  });
+  if(!res.ok){
+    const errText = await res.text().catch(()=> '');
+    throw new Error('API_ERROR: ' + res.status + ' ' + errText.slice(0,220));
+  }
+  const data = await res.json();
+  const text = data?.candidates?.[0]?.content?.parts?.map(p=>p.text).join('') || '';
+  if(!text) throw new Error('EMPTY_RESPONSE: ' + JSON.stringify(data).slice(0,220));
+  return text;
+}
+
+function describeAiError(err){
+  const raw = (err && err.message) || String(err);
+  if(raw === 'NO_KEY') return 'Add your Gemini API key in the panel above first.';
+  if(raw.startsWith('API_ERROR')){
+    if(raw.includes('API_KEY_INVALID') || raw.includes('400')) return 'Gemini rejected the request — check that your API key was pasted correctly, with no extra spaces. Detail: ' + raw;
+    if(raw.includes('403') || raw.includes('PERMISSION')) return 'Gemini refused this key (permission/billing issue on the Google Cloud project). Detail: ' + raw;
+    if(raw.includes('404')) return 'That model name isn\'t available for this key. Try a different model from the dropdown. Detail: ' + raw;
+    if(raw.includes('429')) return 'Rate limited by Gemini — wait a moment and try again. Detail: ' + raw;
+    return 'Gemini API error. Detail: ' + raw;
+  }
+  if(raw.startsWith('EMPTY_RESPONSE')) return 'Gemini returned no usable text (it may have blocked the response). Detail: ' + raw;
+  if(err && err.name === 'TypeError'){
+    return 'The request never reached Google\'s servers (network/CORS block). If you\'re viewing this inside a hosted preview, download the file and open it directly in your own browser instead. Detail: ' + raw;
+  }
+  return 'Unexpected error. Detail: ' + raw;
+}
+
+async function generateSummary(){
+  const c = getSelected();
+  const btn = document.getElementById('gen-summary-btn');
+  const box = document.getElementById('summary-text');
+  if(!state.apiKey){
+    toast('Add your Gemini API key in the panel on the right first.', true);
+    return;
+  }
+  btn.disabled = true; btn.textContent = 'Generating...';
+  box.textContent = 'Analyzing customer data...';
+  try{
+    const sys = "You are a customer intelligence assistant for a customer-facing team. Given structured customer data as JSON, write a concise, professional natural-language summary (150-220 words) covering: customer behavior, purchase trends, risk indicators, important recent activities, concrete recommendations, and overall customer health. Write in plain prose, no markdown headers, no bullet lists, just well-organized paragraphs.";
+    const contents = [{ role:'user', parts:[{text:`Customer data: ${buildCustomerContext(c)}`}] }];
+    const text = await callGemini(sys, contents);
+    box.textContent = text;
+    toast('Summary generated.');
+  }catch(err){
+    handleAiError(err, box);
+  }finally{
+    btn.disabled = false; btn.textContent = 'Generate summary';
+  }
+}
+
+function handleAiError(err, target){
+  const msg = describeAiError(err);
+  if(target) target.textContent = msg;
+  toast(msg, true);
+}
+
+/* ============================================================
+   RENDER: CHAT PANEL
+   ============================================================ */
+const QUICK_PROMPTS = [
+  "Why is this customer at risk?",
+  "Show recent complaints",
+  "What products does the customer buy frequently?",
+  "How can we retain this customer?",
+  "Give recommendations",
+  "Explain the health score",
+  "Compare with previous months",
+  "Show important trends"
+];
+
+function renderChat(){
+  const c = getSelected();
+  document.querySelector('.chat-header-sub').textContent = `Ask about ${c.name}`;
+
+  const chips = document.getElementById('quick-chips');
+  chips.innerHTML = QUICK_PROMPTS.map(p => `<div class="quick-chip" data-prompt="${p}">${p}</div>`).join('');
+  chips.querySelectorAll('.quick-chip').forEach(el => {
+    el.addEventListener('click', () => sendMessage(el.dataset.prompt));
+  });
+
+  renderMessages();
+}
+
+function renderMessages(){
+  const c = getSelected();
+  const wrap = document.getElementById('chat-messages');
+  const msgs = state.chatByCustomer[c.id];
+  if(msgs.length === 0){
+    wrap.innerHTML = `<div class="msg system-note">Ask a question about ${c.name}, or try a suggestion below.</div>`;
+    return;
+  }
+  wrap.innerHTML = msgs.map(m => `<div class="msg ${m.role}">${escapeHtml(m.text)}</div>`).join('');
+  wrap.scrollTop = wrap.scrollHeight;
+}
+
+function escapeHtml(s){
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+async function sendMessage(text){
+  text = (text || '').trim();
+  if(!text) return;
+  const c = getSelected();
+  const history = state.chatByCustomer[c.id];
+  history.push({role:'user', text});
+  renderMessages();
+
+  const input = document.getElementById('chat-input');
+  input.value = '';
+
+  if(!state.apiKey){
+    history.push({role:'assistant', text:"I need a Gemini API key to answer questions. Add one in the panel above (it stays in this browser session only)."});
+    renderMessages();
+    return;
+  }
+
+  const wrap = document.getElementById('chat-messages');
+  const typingEl = document.createElement('div');
+  typingEl.className = 'typing';
+  typingEl.innerHTML = '<span></span><span></span><span></span>';
+  wrap.appendChild(typingEl);
+  wrap.scrollTop = wrap.scrollHeight;
+
+  try{
+    const sys = "You are a customer intelligence assistant helping a customer-facing team understand a specific customer, using only the structured customer data provided. Answer follow-up questions clearly and concisely (2-6 sentences unless more detail is truly needed). Stay grounded in the given data; do not invent facts. If asked for recommendations, be specific and actionable.";
+    const contextMsg = { role:'user', parts:[{text:`Customer data: ${buildCustomerContext(c)}`}] };
+    const convo = history.slice(-8).map(m => ({
+      role: m.role === 'assistant' ? 'model' : 'user',
+      parts:[{text:m.text}]
+    }));
+    const contents = [contextMsg, ...convo];
+    const reply = await callGemini(sys, contents);
+    typingEl.remove();
+    history.push({role:'assistant', text:reply});
+    renderMessages();
+  }catch(err){
+    typingEl.remove();
+    const msg = describeAiError(err);
+    history.push({role:'assistant', text:msg});
+    renderMessages();
+    toast(msg, true);
+  }
+}
+
+/* ============================================================
+   EVENTS
+   ============================================================ */
+document.getElementById('search-input').addEventListener('input', e => {
+  state.searchQuery = e.target.value;
+  renderSidebar();
+});
+
+document.getElementById('api-key-input').addEventListener('input', e => {
+  state.apiKey = e.target.value.replace(/[\s\r\n]/g, '');
+  const statusEl = document.getElementById('api-status');
+  const statusText = document.getElementById('api-status-text');
+  if(state.apiKey){
+    statusEl.classList.add('connected');
+    statusText.textContent = 'Key set for this session';
+  }else{
+    statusEl.classList.remove('connected');
+    statusText.textContent = 'Not connected';
+  }
+});
+
+document.getElementById('model-select').addEventListener('change', e => {
+  state.model = e.target.value;
+});
+
+document.getElementById('send-btn').addEventListener('click', () => {
+  sendMessage(document.getElementById('chat-input').value);
+});
+
+document.getElementById('chat-input').addEventListener('keydown', e => {
+  if(e.key === 'Enter' && !e.shiftKey){
+    e.preventDefault();
+    sendMessage(e.target.value);
+  }
+});
+
+document.getElementById('chat-input').addEventListener('input', e => {
+  e.target.style.height = 'auto';
+  e.target.style.height = Math.min(e.target.scrollHeight, 90) + 'px';
+});
+
+/* ============================================================
+   INIT
+   ============================================================ */
+renderSidebar();
+renderMain();
+renderChat();
+</script>
+</body>
+</html>
